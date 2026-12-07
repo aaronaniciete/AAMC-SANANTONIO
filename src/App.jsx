@@ -3689,6 +3689,8 @@ function MedCertSection({ certs, onAddCertificate, patient, clinicInfo, provider
   const [reason, setReason] = useState("");
   const [assessment, setAssessment] = useState("");
   const [recommendation, setRecommendation] = useState("");
+  const [maintMeds, setMaintMeds] = useState("");
+  const [backDate, setBackDate] = useState("");
   const [printCert, setPrintCert] = useState(null);
   const [signingId, setSigningId] = useState(null);
 
@@ -3699,8 +3701,26 @@ function MedCertSection({ certs, onAddCertificate, patient, clinicInfo, provider
     setReason("");
     setAssessment(latestDiagnosis);
     setRecommendation("");
+    setMaintMeds("");
+    setBackDate("");
     setShowForm(true);
   }
+
+  // Recommendation templates: each chip appends one numbered line (skips exact repeats)
+  function addRecLine(text) {
+    setRecommendation((prev) => {
+      const lines = prev.split("\n").map((l) => l.trim()).filter(Boolean);
+      if (lines.some((l) => l.replace(/^\d+\.\s*/, "").toLowerCase() === text.toLowerCase())) return prev;
+      return [...lines, `${lines.length + 1}. ${text}`].join("\n");
+    });
+  }
+  function addTupadTemplate() {
+    const meds = maintMeds.trim().replace(/[.\s]+$/, "");
+    if (meds) addRecLine(`Continue ${meds.replace(/,\s*(?=[^,]*$)/, " and ")}.`);
+    addRecLine("For Chem 12");
+    addRecLine("Fit to join TUPAD activities");
+  }
+  const recChip = { border: "1px solid #C9D3D0", background: "#fff", borderRadius: 8, padding: "5px 10px", fontSize: 12.5, cursor: "pointer", color: "#12312D" };
 
   function handlePrint(c) {
     setPrintCert(c);
@@ -3750,6 +3770,19 @@ function MedCertSection({ certs, onAddCertificate, patient, clinicInfo, provider
             </div>
           )}
           <Field label="Recommendation/s">
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginBottom: 6 }}>
+              <span style={{ fontSize: 11.5, color: "#5B6B68" }}>Templates:</span>
+              <button type="button" style={recChip} onClick={() => addRecLine("Fit to work.")}>Fit to work</button>
+              <button type="button" style={recChip} onClick={() => backDate && addRecLine(`May go back to work on ${fmtDate(backDate)}.`)} title="Pick a date first">May go back to work on</button>
+              <input type="date" style={{ ...styles.input, width: 150, padding: "4px 8px" }} value={backDate} onChange={(e) => setBackDate(e.target.value)} />
+              <button type="button" style={{ ...recChip, borderColor: "#0F5E56", color: "#0F5E56", fontWeight: 600 }} onClick={addTupadTemplate}>TUPAD</button>
+            </div>
+            <input
+              style={{ ...styles.input, marginBottom: 6 }}
+              value={maintMeds}
+              onChange={(e) => setMaintMeds(e.target.value)}
+              placeholder="Maintenance meds for TUPAD line (optional) — e.g. Losartan 50mg once a day, Amlodipine 5mg once a day"
+            />
             <textarea style={{ ...styles.input, minHeight: 80, fontFamily: "inherit" }} value={recommendation} onChange={(e) => setRecommendation(e.target.value)} />
           </Field>
           <button
@@ -3759,7 +3792,7 @@ function MedCertSection({ certs, onAddCertificate, patient, clinicInfo, provider
               if (saving || (!reason.trim() && !assessment.trim())) return;
               run(
                 () => onAddCertificate({ examDate, reason: reason.trim(), assessment: assessment.trim(), recommendation: recommendation.trim() }),
-                () => { setReason(""); setAssessment(""); setRecommendation(""); setShowForm(false); }
+                () => { setReason(""); setAssessment(""); setRecommendation(""); setMaintMeds(""); setBackDate(""); setShowForm(false); }
               );
             }}
           >
